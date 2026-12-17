@@ -1,0 +1,103 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light">
+<meta name="description" content="Compare an original drawing and its 3D reconstruction, try three corrections on the same apartment and inspect the evaluation results.">
+<title>Plan2Model · Reconstruction explorer</title>
+<link rel="stylesheet" href="style.css">
+<script defer src="edits.js"></script>
+<script defer src="apartment.js"></script>
+<script defer src="comparison.js"></script>
+<script defer src="engine.js"></script>
+<script defer src="viewer.js"></script>
+<script defer src="app.js"></script>
+</head>
+<body>
+<header>
+<a href="#apartment" class="brand" aria-label="Plan2Model home">
+<svg viewBox="0 0 40 40" width="36" height="36" aria-hidden="true"><path fill="#0a8b78" d="M2 11 20 1 38 11 20 21z"/><path fill="#075d55" d="M2 15 18 24 18 39 2 30z"/><path fill="#22b19a" d="M22 24 38 15 38 30 22 39z"/><path stroke="white" fill="none" stroke-width="2" d="m11 6 18 10M20 11l-9 5"/></svg>
+Plan2Model</a>
+<nav aria-label="Main"><a href="#apartment">Plan to 3D</a><a href="#explorer">Edit plan</a><a href="#evaluation">Evaluation</a><a href="#pipeline">How it works</a></nav>
+<button id="film"><svg viewBox="0 0 16 16" width="13" height="13" aria-hidden="true"><path fill="currentColor" d="M3 1 15 8 3 15z"/></svg> Watch demo</button>
+</header>
+<section id="apartment">
+<div class="lead"><div><span class="eyebrow">SINGLE PLAN STUDY &nbsp; / &nbsp; MODEL COMPARISON</span>
+<h1>From floor plan to 3D</h1></div>
+<div class="seg"><button id="astra" aria-pressed="true">Astra</button><button id="actual" aria-pressed="false">Local CV</button><button id="truth" aria-pressed="false">Ground Truth</button></div></div>
+<div class="pair">
+<div class="paper"><div class="panelhead"><b>Original drawing</b><a id="sourceLink" download="Apartment.png">PNG ↓</a></div>
+<img id="sheet" alt="Two bedrooms on the left, a central bathroom, open living and kitchen on the right, and a balcony.">
+<span class="panelnote">Original concept drawing · 3,000 × 1,880 px</span></div>
+<div id="dock"></div></div>
+<div class="row result"><span id="summary" aria-live="polite"></span><div><a id="shell" download>Download GLB ↓</a> &nbsp; <a id="structure" download>JSON ↓</a></div></div>
+<h2>Automatic reconstruction results</h2>
+<p id="availability" class="tip" hidden>Astra has not been run on this drawing. Only local scores are available.</p>
+<div class="resultsScroll"><table id="bench"><thead><tr><th>Engine</th><th>Time</th><th>API cost</th><th>Scale error</th><th>Wall IoU</th><th>Wall F1</th><th>Door F1</th><th>Window F1</th><th>Opening F1</th><th>Room F1</th></tr></thead><tbody id="scores"></tbody></table></div>
+<div class="resultsScroll"><table><thead><tr><th>Engine</th><th>Balcony enclosure</th><th>Sliding door</th><th>Whole windows</th><th>Bathroom enclosure</th><th>Bathroom door</th></tr></thead><tbody id="checks"></tbody></table></div>
+<p class="tip">Each run includes scale estimation, reconstruction and GLB validation. Room matches require at least 50% overlap by IoU. The slider must match both location and type. Prices are in USD.</p>
+<div class="story"><div><h3>Compare the balcony</h3><p>Start with Astra, then select Local CV. Look at the sliding door on the right and the bathroom near the centre. Switch to Ground Truth to check the design drawn from the original coordinates.</p></div>
+<div><h3>Local CV limitations</h3><p>In the local model, the bathroom merged into the open living area. The balcony rail was missed and its sliding door became two windows. Each of the three windows was split in two, so none matched the full width.</p></div>
+<div><h3>How to read the results</h3><p>Scores cover this synthetic plan only. The five reference spaces include the balcony. Kitchen, living and entry share one enclosure. Scores measure geometry against the design, not room names. Heights are assumed. <a href="#explorer">Try manual corrections →</a></p></div></div>
+</section>
+<main id="explorer" hidden>
+<section id="stage" aria-label="Model viewer">
+<div class="toolbar">
+<div class="seg" id="views" role="group" aria-label="Viewing mode">
+<button data-mode="model"><i data-icon="cube"></i>3D model</button>
+<button data-mode="plan"><i data-icon="plan"></i>2D plan</button>
+<button data-mode="compare"><i data-icon="split"></i>Compare</button>
+</div>
+<button id="expand" title="Expand viewer" aria-label="Expand viewer"><i data-icon="expand"></i></button>
+</div>
+<div id="display" tabindex="0" aria-label="Interactive architectural model. Drag or use arrow keys to orbit. Use plus or minus to zoom.">
+<canvas id="scene" hidden></canvas>
+<div id="drawing"></div>
+<div id="divider" hidden><span>‹ ›</span></div>
+<input type="range" id="split" aria-label="Reveal baseline on the left" hidden min="0" max="100" value="50">
+<div id="captions" hidden><span>Local CV</span><span id="current">No edits</span></div>
+</div>
+<div id="notice" role="status" hidden></div>
+<div class="tools"><button id="plus" aria-label="Zoom in" title="Zoom in">+</button><button id="minus" aria-label="Zoom out" title="Zoom out">−</button><button id="reset" aria-label="Reset view" title="Reset view"><i data-icon="reset"></i></button></div>
+<div class="canvasfoot"><div class="legend"><span>Walls</span><span>Doors</span><span>Windows</span><span>Columns</span></div><div id="hint"></div></div>
+</section>
+<aside>
+<span class="eyebrow">Two-bedroom apartment &nbsp; / &nbsp; Local CV</span>
+<h1>Correct the floor plan</h1>
+<p>Start with the local reconstruction. Apply three suggested edits from the original design and check the result in 3D. <a href="#apartment">View original drawing →</a></p>
+<div class="stats" id="stats"></div>
+<div class="score">
+<div class="row"><strong>Opening F1</strong><span>vs Ground Truth</span></div>
+<div id="bars" aria-live="polite"></div>
+</div>
+<div class="row review"><h2>Review corrections</h2><button id="toggle">Apply all</button></div>
+<p class="tip">Select a row to locate it. Toggle to apply or undo.</p>
+<div id="fixes"></div>
+<div class="downloads">
+<a id="glb" download><i data-icon="download"></i>Download GLB</a>
+<a id="json" download>JSON <i data-icon="download"></i></a>
+</div>
+<p class="tip disclaimer">Eight saved combinations · Edits stay in this tab.</p>
+</aside>
+</main>
+<section class="page" id="evaluation" hidden>
+<span class="eyebrow">Engineering evidence &nbsp; / &nbsp; 09 development plans</span>
+<h1>How accurate is the reconstruction?</h1>
+<p>We replayed the same cached predictions against nine manually reviewed drawings. Each comparison holds the reference fixed and changes the local geometry processing.</p>
+<div class="sheet"><table><thead><tr><th>Metric</th><th>Baseline</th><th>Refined</th><th>Target</th></tr></thead><tbody id="metrics"></tbody></table></div>
+<h2>What the scores mean</h2>
+<p>Intersection over union (IoU) measures overlapping wall footprints. F1 balances precision and recall. Column and special opening F1 pool objects across the nine plans. Other percentages average scores by plan. Special openings include doorless passages, pocket doors and folding doors.</p>
+<p>These drawings helped tune the rules. Performance on unseen drawings is still unknown.</p>
+<a href="#explorer">Try manual corrections →</a>
+</section>
+<section class="page" id="pipeline" hidden>
+<span class="eyebrow">Under the hood &nbsp; / &nbsp; Python · OpenCV · Shapely</span>
+<h1>From floor plan to editable 3D</h1>
+<p>Plan2Model turns a drawing into walls, openings, columns and enclosed spaces in millimetres. All interactive views use one original apartment drawing. The nine-plan evaluation shows aggregate scores only.</p>
+<ol id="steps"></ol>
+<p>The downloadable GLB contains the architectural shell. Floor colours, glass and door highlights are display aids. Dimensions and structural classifications require professional verification before use.</p>
+<a href="#explorer">Edit the apartment →</a>
+</section>
+<dialog id="movie" aria-label="Video walkthrough"><div class="row"><strong>Plan2Model walkthrough</strong><button id="close" aria-label="Close video">✕</button></div><video id="video" controls playsinline preload="none" poster="poster.jpg" src="showcase.mp4"></video><a href="showcase.mp4" download="Plan2Model.mp4">Download video ↓</a></dialog>
+</body></html>
